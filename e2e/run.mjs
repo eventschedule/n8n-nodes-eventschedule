@@ -38,6 +38,15 @@ const step = async (name, run) => {
 	console.log(`ok - ${name}`);
 	return result;
 };
+/** n8n answers that a workflow is on or off a moment before it is. */
+async function until(what, check) {
+	for (let i = 0; i < 60; i++) {
+		const found = await check();
+		if (found) return found;
+		await new Promise((resolve) => setTimeout(resolve, 250));
+	}
+	assert.fail(`Waited 15 seconds for ${what}`);
+}
 const pick = (value) => ({ __rl: true, mode: 'list', value });
 
 await n8n('POST', '/owner/setup', {
@@ -86,7 +95,10 @@ async function run(parameters) {
 		],
 		connections: { Start: { main: [[{ node: 'Event Schedule', type: 'main', index: 0 }]] } },
 	});
-	const answer = await fetch(`${N8N_URL}/webhook/${path}`);
+	const answer = await until('the workflow to be on', async () => {
+		const reply = await fetch(`${N8N_URL}/webhook/${path}`);
+		return reply.status === 404 ? null : reply;
+	});
 	const text = await answer.text();
 	assert.equal(answer.status, 200, text.slice(0, 1500));
 	await n8n('POST', `/workflows/${id}/deactivate`, {});
@@ -225,7 +237,7 @@ await step('the trigger adds its webhook, runs on a signed delivery only, and cl
 		}],
 		connections: {},
 	});
-	const [webhook] = await api('GET', '/webhooks');
+	const webhook = await until('the webhook', async () => (await api('GET', '/webhooks'))[0]);
 	assert.deepEqual(webhook.event_types.sort(), ['event.requested', 'sale.paid']);
 	assert.equal(webhook.description, 'n8n: Tell the door');
 
@@ -245,17 +257,16 @@ await step('the trigger adds its webhook, runs on a signed delivery only, and cl
 	assert.equal(await send(real.body), 401);
 	assert.equal(await send(real.body, signature), 200);
 
-	let runs = [];
-	for (let i = 0; i < 40 && !(runs.length && runs.every(({ status }) => status === 'success')); i++) {
-		await new Promise((resolve) => setTimeout(resolve, 250));
-		runs = await executions();
-	}
+	const runs = await until('the run', async () => {
+		const found = await executions();
+		return found.length > 0 && found.every(({ status }) => status === 'success') ? found : null;
+	});
 	assert.equal(runs.length, 1, JSON.stringify(runs));
 	const { data: output } = await n8n('GET', `/executions/${runs[0].id}`);
 	assert.ok(output.includes(sale.id) && output.includes('Nathan Smith'), 'the sale is not in the output');
 
 	await n8n('POST', `/workflows/${id}/deactivate`, {});
-	assert.deepEqual(await api('GET', '/webhooks'), []);
+	await until('the webhook to go', async () => (await api('GET', '/webhooks')).length === 0);
 });
 
 await step('an event is cancelled and keeps its page', async () => {
