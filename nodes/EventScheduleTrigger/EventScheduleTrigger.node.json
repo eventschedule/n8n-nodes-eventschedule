@@ -1,0 +1,21 @@
+{
+	"node": "@eventschedule/n8n-nodes-eventschedule.eventScheduleTrigger",
+	"nodeVersion": "1.0",
+	"codexVersion": "1.0",
+	"categories": [
+		"Marketing & Content",
+		"Productivity"
+	],
+	"resources": {
+		"credentialDocumentation": [
+			{
+				"url": "https://github.com/eventschedule/n8n-nodes-eventschedule#credentials"
+			}
+		],
+		"primaryDocumentation": [
+			{
+				"url": "https://eventschedule.com/docs/developer/webhooks"
+			}
+		]
+	}
+}

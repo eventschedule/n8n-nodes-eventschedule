@@ -1,0 +1,57 @@
+{
+	"name": "@eventschedule/n8n-nodes-eventschedule",
+	"version": "0.1.0",
+	"description": "n8n nodes for Event Schedule: create events, read sales, and start workflows from ticket sales, event requests, check-ins and new followers",
+	"license": "MIT",
+	"homepage": "https://eventschedule.com",
+	"keywords": [
+		"n8n-community-node-package",
+		"n8n",
+		"event schedule",
+		"events",
+		"tickets",
+		"calendar"
+	],
+	"author": {
+		"name": "Event Schedule",
+		"email": "contact@eventschedule.com"
+	},
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/eventschedule/n8n-nodes-eventschedule.git"
+	},
+	"scripts": {
+		"build": "n8n-node build",
+		"build:watch": "tsc --watch",
+		"dev": "n8n-node dev",
+		"lint": "n8n-node lint",
+		"lint:fix": "n8n-node lint --fix",
+		"test": "node --test test/",
+		"release": "n8n-node release",
+		"prepublishOnly": "n8n-node prerelease"
+	},
+	"files": [
+		"dist"
+	],
+	"n8n": {
+		"n8nNodesApiVersion": 1,
+		"strict": true,
+		"credentials": [
+			"dist/credentials/EventScheduleApi.credentials.js"
+		],
+		"nodes": [
+			"dist/nodes/EventSchedule/EventSchedule.node.js",
+			"dist/nodes/EventScheduleTrigger/EventScheduleTrigger.node.js"
+		]
+	},
+	"devDependencies": {
+		"@n8n/node-cli": "*",
+		"eslint": "9.39.4",
+		"prettier": "3.8.3",
+		"release-it": "21.2.0",
+		"typescript": "5.9.3"
+	},
+	"peerDependencies": {
+		"n8n-workflow": "*"
+	}
+}
