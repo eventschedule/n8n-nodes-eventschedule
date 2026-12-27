@@ -15,21 +15,96 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  lint:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v4
-        with:
-          node-version: 'lts/*'
-          cache: npm
+        with: { node-version: 'lts/*', cache: npm }
       - run: npm ci
       - run: npm run lint
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with: { node-version: 'lts/*', cache: npm }
+      - run: npm ci
       - run: npm run build
       - run: npm test
       - run: npm pack
       - uses: actions/upload-artifact@v4
-        with:
-          name: package
-          path: '*.tgz'
+        with: { name: package, path: '*.tgz' }
+
+  # A real n8n with the package installed, against a real Event Schedule.
+  end-to-end:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        n8n: ['stable', 'beta']
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_DATABASE: eventschedule
+      DB_USERNAME: root
+      DB_PASSWORD: password
+      APP_URL: http://127.0.0.1:8000
+      MAIL_MAILER: log
+    services:
+      mysql:
+        image: mysql:8.0
+        env: { MYSQL_ROOT_PASSWORD: password, MYSQL_DATABASE: eventschedule }
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping" --health-interval=5s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with: { repository: eventschedule/eventschedule, path: app }
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.3', extensions: 'mbstring, intl, pdo, mysql', tools: composer }
+      - uses: actions/setup-node@v4
+        with: { node-version: 'lts/*', cache: npm }
+
+      - name: Build the package and pull n8n
+        run: |
+          docker pull -q docker.n8n.io/n8nio/n8n:${{ matrix.n8n }} & npm ci && npm run build && npm pack && wait
+          mkdir -p n8n-home/nodes && cd n8n-home/nodes
+          echo '{"name":"installed-nodes","private":true}' > package.json
+          npm install --legacy-peer-deps --ignore-scripts ../../*.tgz
+
+      - name: Start Event Schedule
+        working-directory: app
+        run: |
+          composer install --prefer-dist --no-interaction --no-progress --quiet
+          cp .env.example .env
+          sed -i -E '/^(DB_CONNECTION|DB_HOST|DB_DATABASE|DB_USERNAME|DB_PASSWORD|APP_URL|MAIL_MAILER)=/d' .env
+          php artisan key:generate
+          php artisan migrate --force > /dev/null
+          php artisan serve --host 0.0.0.0 --port 8000 > ../app.log 2>&1 &
+
+      - name: Start n8n
+        run: |
+          chmod -R 777 n8n-home
+          docker run -d --name n8n -p 5678:5678 --add-host host.docker.internal:host-gateway \
+            -v "$PWD/n8n-home:/home/node/.n8n" -e WEBHOOK_URL=https://example.com/ -e N8N_SECURE_COOKIE=false \
+            -e N8N_DIAGNOSTICS_ENABLED=false -e N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=false \
+            docker.n8n.io/n8nio/n8n:${{ matrix.n8n }}
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:5678/healthz/readiness && break; sleep 1; done
+
+      - name: Run the workflows
+        run: |
+          export API_KEY=$(cd app && php ../e2e/app.php key)
+          node e2e/run.mjs
+        env:
+          APP_DIR: ${{ github.workspace }}/app
+          APP_URL_FROM_N8N: http://host.docker.internal:8000
+          N8N_URL: http://127.0.0.1:5678
+
+      - name: What went wrong
+        if: failure()
+        run: docker logs n8n 2>&1 | tail -60; tail -30 app.log; tail -c 6000 app/storage/logs/laravel.log
