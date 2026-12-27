@@ -63,8 +63,6 @@ jobs:
         options: --health-cmd="mysqladmin ping" --health-interval=5s --health-timeout=5s --health-retries=10
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/checkout@v5
-        with: { repository: eventschedule/eventschedule, path: app }
       - uses: shivammathur/setup-php@v2
         with: { php-version: '8.3', extensions: 'mbstring, intl, pdo, mysql', tools: composer }
       - uses: actions/setup-node@v4
@@ -76,6 +74,10 @@ jobs:
           mkdir -p n8n-home/nodes && cd n8n-home/nodes
           echo '{"name":"installed-nodes","private":true}' > package.json
           npm install --legacy-peer-deps --ignore-scripts ../../*.tgz
+
+      # After the build, which takes every picture below this folder into the package.
+      - uses: actions/checkout@v5
+        with: { repository: eventschedule/eventschedule, path: app }
 
       - name: Start Event Schedule
         working-directory: app

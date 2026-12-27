@@ -196,7 +196,7 @@ await step('events are listed, filtered and simplified', async () => {
 });
 
 const sale = await step('a sale is created and marked as paid', async () => {
-	const types = await options('getTicketTypes', { event: pick(created.id) });
+	const types = await options('getTicketTypes', { resource: 'sale', operation: 'create', event: pick(created.id) });
 	const typeOf = (wanted) => types.find(({ name }) => name === wanted).value;
 	assert.equal(types.length, 2);
 
