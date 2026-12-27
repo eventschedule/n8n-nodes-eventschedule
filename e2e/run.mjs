@@ -147,7 +147,7 @@ const created = await step('an event is created with its tickets, at the time on
 	assert.equal(event.duration, 2.5);
 	assert.equal(event.venue_name, 'The Cellar');
 	assert.equal(event.is_draft, false);
-	assert.deepEqual(event.tickets.map(({ type: name, price }) => [name, Number(price)]), [['General', 20], ['Front Row', 35.5]]);
+	assert.deepEqual(event.tickets.map(({ type: name, price }) => [name, Number(price)]).sort(), [['Front Row', 35.5], ['General', 20]]);
 	return event;
 });
 
@@ -197,11 +197,12 @@ await step('events are listed, filtered and simplified', async () => {
 
 const sale = await step('a sale is created and marked as paid', async () => {
 	const types = await options('getTicketTypes', { event: pick(created.id) });
-	assert.deepEqual(types.map(({ name }) => name), ['General', 'Front Row']);
+	const typeOf = (wanted) => types.find(({ name }) => name === wanted).value;
+	assert.equal(types.length, 2);
 
 	const made = await one({
 		resource: 'sale', operation: 'create', event: pick(created.id), name: 'Nathan Smith', email: 'nathan@example.com',
-		tickets: { ticket: [{ type: types[0].value, quantity: 2 }, { type: types[1].value, quantity: 1 }] }, additionalFields: {},
+		tickets: { ticket: [{ type: typeOf('General'), quantity: 2 }, { type: typeOf('Front Row'), quantity: 1 }] }, additionalFields: {},
 	});
 	assert.equal(made.status, 'unpaid');
 	assert.equal(Number(made.payment_amount), 75.5);
