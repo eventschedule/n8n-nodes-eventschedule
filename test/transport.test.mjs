@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { test } from 'node:test';
-import { NodeApiError } from 'n8n-workflow';
 import transport from '../dist/nodes/EventSchedule/shared/transport.js';
 
+// The copy the built node itself loads.
+const { NodeApiError } = createRequire(import.meta.url)('n8n-workflow');
 const { apiUrl, failureText, readableError } = transport;
 const node = { id: '1', name: 'Event Schedule', type: 'x', typeVersion: 1, position: [0, 0], parameters: {} };
 const refused = (status, data) =>
