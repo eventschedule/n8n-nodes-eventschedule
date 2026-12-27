@@ -73,8 +73,12 @@ export function readableError(node: INode, error: unknown, itemIndex?: number): 
 		429: 'Event Schedule takes a limited number of requests a minute. Use the Retry On Fail setting of this node, or fewer items at a time.',
 	};
 
-	return new NodeApiError(node, error as JsonObject, {
-		message: said ?? failure.message ?? 'Event Schedule did not answer',
+	const message = said ?? failure.message ?? 'Event Schedule did not answer';
+
+	// A new error, not this one wrapped: n8n's request helper has wrapped it already, and given a
+	// NodeApiError the constructor hands the same one back with its own general words.
+	return new NodeApiError(node, { message } as JsonObject, {
+		message,
 		description: advice[status],
 		httpCode: status ? String(status) : undefined,
 		itemIndex,
